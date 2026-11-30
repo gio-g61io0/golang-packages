@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
+	"fmt"
 	"log/slog"
-	// jsonparser "personal-http-server/json-parser"
+	"time"
 	jsonparser "personal-http-server/json-parser"
 )
 
@@ -10,7 +12,7 @@ import (
 func main(){
 
 
-	jsonString := `"name":"Gio",
+	jsonString := `{"name":"Gio",
 	"Age": 12,
 	"hobbies":["skateboarding", "surfing", "jogging", "drumming", "programming", "problem solving"],
 	"address1234": "This is an address at San Vicente, Butuan City",
@@ -47,14 +49,32 @@ func main(){
 		"hobbies":["drawing", "surfing", "jogging", "stitching", "teaching", "problem solving"],
 		"address1234": "This is an address at San Vicente, Butuan City",
 		}
+	}
 	`
-	if parser:= jsonparser.NewParser(jsonString); parser != nil{
+
+	// ctx, cancel := context.WithTimeout(context.Background(), time.Second * 13)
+	// defer cancel()
+	// TestContext(ctx)
+	// fmt.Printf("Json string %s", jsonString)
+
+	if parser := jsonparser.NewParser(jsonString); parser != nil{
 		err := parser.Parse()
 		if err != nil{
-			slog.Error("Something went wrong parsing input json string")
+			slog.Error("Something went wrong parsing input json string", "Error", err)
 		}
 	}
+}
 
-
-
+func TestContext(ctx context.Context){
+	seconds := 5
+	for {
+		select{
+		case <- time.After(time.Second * 5):
+		fmt.Printf("The context is not cancelled after %d seconds\n", seconds)
+		seconds += 5
+		case <- ctx.Done():
+		fmt.Printf("The context is cancelled after %d seconds\n", seconds)
+		return
+		}
+	}
 }
