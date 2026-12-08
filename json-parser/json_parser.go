@@ -40,9 +40,16 @@ func (parser *Parser)MatchToken(token lexer.Token) error{
 	return nil
 }
 
+func (parser *Parser) CommaParser(token lexer.Token) error {
+	if token.Type != lexer.CommaToken{
+		return fmt.Errorf("Cannot parse as comma, token is not a comma token")
+	}
+	return nil
+
+}
 func (parser *Parser)NumericParser(token lexer.Token) error{
 	if token.Type != lexer.NumericToken{
-		return fmt.Errorf("Cannot parse as numeric, token is not a numeric token")
+		return fmt.Errorf("Cannot parse as numeric, token is not a numeric token %+v ",token)
 	}
 	return nil
 }
@@ -72,14 +79,29 @@ func (parser *Parser)CurrentToken() (lexer.Token,int, error){
 }
 
 func (parser *Parser)ParseArray() error{
-	// token, currIdx, err := parser.CurrentToken()
-	//
-	// if err != nil{
-	// 	return err
-	// }
+	tok, _, err := parser.CurrentToken()
 
+	if err != nil{
+		return err
+	}
 
+	for {
+		err = parser.ValueParser()
+		if err != nil{
+			return err
+		}
 
+		tok, err = parser.Step()
+		if err != nil{
+			return err
+		}
+		err = parser.CommaParser(tok)
+		//The elements are done 
+		if err != nil{
+			break
+		}
+	}
+	
 	return nil
 }
 
@@ -96,23 +118,31 @@ func (parser *Parser)Parser(tokenType lexer.TokenType, token lexer.Token) error{
 
 func (parser *Parser)ValueParser() error{
 	
-	token, err := parser.Step()
+	tok, err := parser.Step()
 	if err != nil{
 		return err
 	}
-	slog.Info("#Current Token", "#ValueParser", token)
-	slog.Info("#NumericToken", "#ValueParser", lexer.NumericToken == token.Type)
 
-	switch token.Type{
+	switch tok.Type{
 		case lexer.ArrayOpenerToken:
-			parser.ParseArray()
+			err = parser.ParseArray()
+			if err != nil{
+			return err 
+		}
+	
+		case lexer.StringToken:
+			err := parser.ParseStringToken(tok)	
+			if err != nil{
+				return err
+			}
+
 		case lexer.NumericToken:
-			err := parser.NumericParser(token)	
+			err := parser.NumericParser(tok)	
 			if err != nil{
 				return err
 			}
 		default:
-			return fmt.Errorf("Not supported json value yet!")
+		return fmt.Errorf("Not supported json value yet! #Value: %+v", tok)
 	}
 	return nil
 }

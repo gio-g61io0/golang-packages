@@ -26,3 +26,13 @@ func TestArrayParser(t *testing.T){
 	assert.NoError(t, err)
 	
 }
+func TestErrorWithCommaArrayParser(t *testing.T){
+	json :=`{
+	"key":["Gio", "Gonzales",]
+	}`
+	p := jsonparser.NewParser(json)
+	err := p.Parse()
+	assert.Error(t, err)
+	
+}
+
