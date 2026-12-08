@@ -3,9 +3,12 @@ package main
 import (
 	"context"
 	"fmt"
+	// "go/parser"
+	// "go/token"
 	"log/slog"
+	// jsonparser "personal-http-server/json-parser"
+	"personal-http-server/json-parser/lexer"
 	"time"
-	jsonparser "personal-http-server/json-parser"
 )
 
 
@@ -57,12 +60,24 @@ func main(){
 	// TestContext(ctx)
 	// fmt.Printf("Json string %s", jsonString)
 
-	if parser := jsonparser.NewParser(jsonString); parser != nil{
-		err := parser.Parse()
+	lex := lexer.NewLexer(jsonString)
+	token, _, _, err := lex.Step()
+
+	for {
+		slog.Info("tokenLexed", "#Main", token)
+		token, _, _, err = lex.Step()
 		if err != nil{
-			slog.Error("Something went wrong parsing input json string", "Error", err)
+			slog.Error("Error Lexer Step", "#Main", err)
+			return
 		}
 	}
+	
+	// if parser := jsonparser.NewParser(jsonString); parser != nil{
+	// 	err := parser.Parse()
+	// 	if err != nil{
+	// 		slog.Error("Something went wrong parsing input json string", "Error", err)
+	// 	}
+	// }
 }
 
 func TestContext(ctx context.Context){

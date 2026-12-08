@@ -154,3 +154,33 @@ func TestArrayCloserLexer(t *testing.T){
 	assert.Equal(t, 1, parsed)
 	assert.NoError(t, err)
 }
+
+func TestLex(t *testing.T){
+	input := "123}"
+	lex:= lexer.NewLexer(input)
+	token, remaining, parsed, err := lex.Step()
+
+	assert.Equal(t, lexer.Token{
+		Line: 0,
+		Value: "123",
+		Type: lexer.NumericToken,
+	}, token)
+	assert.Equal(t, "}", remaining)
+	assert.Equal(t, 3, parsed)
+	assert.NoError(t, err)
+
+	input = `123
+	}`
+	lex = lexer.NewLexer(input)
+	token, remaining, parsed, err = lex.Step()
+
+	assert.Equal(t, lexer.Token{
+		Line: 0,
+		Value: "123",
+		Type: lexer.NumericToken,
+	}, token)
+	assert.Equal(t, "\n\t}", remaining)
+	assert.Equal(t, 3, parsed)
+	assert.NoError(t, err)
+
+}

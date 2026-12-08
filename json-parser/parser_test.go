@@ -7,6 +7,16 @@ import (
 )
 
 
+
+func TestNumericKeyValue(t *testing.T){
+
+	json :=`{
+	"key":123
+	}`
+	p := jsonparser.NewParser(json)
+	err := p.Parse()
+	assert.NoError(t, err)
+}
 func TestArrayParser(t *testing.T){
 	json :=`{
 	"key":["Gio", "Gonzales"]

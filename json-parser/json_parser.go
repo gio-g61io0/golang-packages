@@ -11,6 +11,7 @@ type Parser struct{
 	input string
 	LineNumber int
 	lexer *lexer.Lexer
+	tokens []lexer.Token
 }
 
 func NewParser(input string) *Parser{
@@ -18,6 +19,7 @@ func NewParser(input string) *Parser{
 		input: input,
 		LineNumber: 0,
 		lexer: lexer.NewLexer(input),
+		tokens: make([]lexer.Token,0),
 	}
 }
 
@@ -42,119 +44,76 @@ func (parser *Parser)NumericParser(token lexer.Token) error{
 	if token.Type != lexer.NumericToken{
 		return fmt.Errorf("Cannot parse as numeric, token is not a numeric token")
 	}
-
 	return nil
 }
 
-
-
-func (parser *Parser)LoopUntil(tokenVariant lexer.TokenType, suffixChecker func() (bool, error)) error{
-	for {
-		token, _, _ , err := parser.lexer.Step()
-
-		if err != nil{
-			return err
-		}
-
-		if token.Type == lexer.ArrayCloserToken{
-			break
-		}
-
-		//Return error here?
-		if token.Type != tokenVariant{
-			slog.Error("An array should contain the same element", "#Element Token Type", tokenVariant, "#Lexed Token Type", token.Type)
-			return fmt.Errorf("An array should contain the same element")
-		}
-
-		stop, err := suffixChecker()
-		if stop {
-			break
-		}
-		if err != nil{
-			return err
-		}
-
+func (parser *Parser)Step() (lexer.Token, error){
+	token, _, _ , err := parser.lexer.Step()
+	slog.Info("#Current Token", "#Step Parser", token)
+	if err != nil{
+		return lexer.Token{}, err
 	}
+	parser.tokens = append(parser.tokens, token)
+	return token, nil
+
+}
+
+
+func (parser *Parser)TokenLength() int {
+	return len(parser.tokens)
+}
+
+func (parser *Parser)CurrentToken() (lexer.Token,int, error){
+	if len(parser.tokens) <= 0{
+		return lexer.Token{},0,fmt.Errorf("No token currently")
+	}
+	return parser.tokens[len(parser.tokens) - 1], len(parser.tokens), nil
+
+}
+
+func (parser *Parser)ParseArray() error{
+	// token, currIdx, err := parser.CurrentToken()
+	//
+	// if err != nil{
+	// 	return err
+	// }
+
+
+
 	return nil
 }
-/*
-1. Consume the open square bracket
-2. Consume the first element and check the token type of the first element
-3. Use the token type of the first element for validation of each token
-4. Loop until 
-*/
-/*
-1. Store tokens into the array until closing bracket is found
-2. Check every element and see start parsing there
-3. How about if elements will be objects?
-
-*/
-
-/*How to parse an array v2?
-1. Store all of the tokens
-2. Bracket token, stop storing tokens and parse object
-*/
 
 func (parser *Parser)ParseObject() error{
 	return nil
 
 }
-
-func (parser *Parser)ArrayParserWithArray() error{
-	tokens  := make([]lexer.Token, 0)
-	
-	for {
-		token, _, _ , err := parser.lexer.Step() // This will consume an element first
-		if err != nil{
-			return err
-		}
-		switch token.Type{
-			case lexer.ArrayCloserToken:
-				tokens = append(tokens, token)
-				break
-			case lexer.ObjectOpenerToken:
-				err := parser.ParseObject()
-				if err != nil{
-					return err 
-				}
-			default:
-				tokens = append(tokens, token)
-		}
-	}
-	return nil
-}
-
-func (parser *Parser)Parser(tokenType lexer.TokenType) error{
-	token, _, _ , err := parser.lexer.Step()
-	
-	if err != nil{
-		return err
-	}
-
+func (parser *Parser)Parser(tokenType lexer.TokenType, token lexer.Token) error{
 	if token.Type != tokenType{
 		return fmt.Errorf("Token does not match to expected")
 	}
 	return nil
 }
-	
-
 
 func (parser *Parser)ValueParser() error{
-	token, _, _ , err := parser.lexer.Step()
-
+	
+	token, err := parser.Step()
 	if err != nil{
 		return err
 	}
+	slog.Info("#Current Token", "#ValueParser", token)
+	slog.Info("#NumericToken", "#ValueParser", lexer.NumericToken == token.Type)
 
 	switch token.Type{
 		case lexer.ArrayOpenerToken:
-			if err = parser.ArrayParserWithArray(); err != nil{
-			return err
-		}
+			parser.ParseArray()
+		case lexer.NumericToken:
+			err := parser.NumericParser(token)	
+			if err != nil{
+				return err
+			}
 		default:
 			return fmt.Errorf("Not supported json value yet!")
 	}
-
 	return nil
 }
 
@@ -167,17 +126,28 @@ func (parser *Parser)KeyValueParser() error{
 	if err != nil{
 		return err
 	}
-
-	token, _, _ , err := parser.lexer.Step()
-	if token.Type != lexer.CommaToken {
-		return fmt.Errorf("Key value pair should end with a comma")
-	}
-
 	return nil
 }
 
+
+func (parser *Parser)ColonParser() error{
+	token, err := parser.Step()
+
+	if err != nil{
+		return err
+	}
+
+	if err := parser.Parser(lexer.ColonToken, token); err != nil{
+		return err
+	}
+
+	return nil
+	
+}
+
+
 func (parser *Parser)KeyParser() error{
-	token, _, _ , err := parser.lexer.Step()
+	token, err := parser.Step()
 
 	if err != nil{
 		return err
@@ -187,23 +157,23 @@ func (parser *Parser)KeyParser() error{
 		return fmt.Errorf("Cannot be parsed as key")
 	}
 
-	token, _, _, err = parser.lexer.Step()
-
-	if err != nil{
+	if err := parser.ColonParser(); err != nil{
 		return err
 	}
 
-	if token.Type != lexer.ColonToken {
-		return fmt.Errorf("Cannot be parsed as key")
-	}
 	return nil
 }
 
 func (parser *Parser)Parse() error{
 
 	//iterates every line and for every line, we iteratively produce a token 
-	token, _, _, err := parser.lexer.Step()
+	token, err := parser.Step()
+
+	if err != nil{
+		return err
+	}
 	
+	//Object opener parser
 	if token.Type != lexer.ObjectOpenerToken{
 		fmt.Printf("Token returned %+v", token)
 		return fmt.Errorf("Not a valid json does not start with object opener token")
@@ -213,14 +183,19 @@ func (parser *Parser)Parse() error{
 	if err != nil{
 		return err
 	}
-	
 
-	token, _, _, err = parser.lexer.Step()
-
+	//Object closer parser
+	token, err = parser.Step()
 	if err != nil{
 		return err
 	}
 
+	currentToken,_, err := parser.CurrentToken()
+	if err != nil{
+		return err
+	}
+
+	slog.Info("#Current Token", "#Parse", token, "#Current Token", currentToken)
 	if token.Type != lexer.ObjectCloserToken{
 		fmt.Printf("Token returned %+v", token)
 		return fmt.Errorf("Not a valid json does not end with object closer token")

@@ -39,15 +39,15 @@ type Lexer struct{
 //This assumes that prior to calling this function, the line was checked that it contains atleast numeric character
 func (lexer *Lexer)ConsumeAsNumeric(line string) (Token, int,  error) {
 	//Gives us the idx of the character within this line that is not numeric
-	idx := strings.IndexFunc(line, func(char rune) bool{
-		return !unicode.IsDigit(char)
+	idx := strings.LastIndexFunc(line, func(char rune) bool{
+		return unicode.IsDigit(char)
 	})
 
 	if idx == -1{
-		return Token{Value: line, Line: 0, Type: NumericToken}, idx + 1, nil
+		return Token{Value: line, Line: 0, Type: NumericToken}, idx + 1, fmt.Errorf("cannot find not unicode")
 	}
 	return Token{
-		Value: line[:idx],
+		Value: line[:idx + 1],
 		Line: 0,
 	}, idx + 1, nil
 
@@ -130,8 +130,12 @@ func (lexer *Lexer)Step() (Token, string, int,  error) {
 		if err != nil {
 			return Token{}, cleanedLine, 0, err
 		}
+		slog.Info("Parsed Chars", "#Lexer Step", parsedChars)
+		slog.Info("Input before updating Input", "#Lexer Step", lexer.Input)
 		lexer.UpdateInput(parsedChars)
-		return numericToken, cleanedLine[parsedChars:], parsedChars, nil
+		slog.Info("Input after `updating Input", "#Lexer Step", lexer.Input)
+
+		return numericToken, lexer.Input, parsedChars, nil
 	}
 	switch char {
 	case '"':
